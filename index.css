@@ -1,1 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f6f1e7;
+  --surface: #fffdf7;
+  --surface-2: #efe7d6;
+  --ink: #1d2b26;
+  --muted: #68766e;
+  --primary: #14532d;
+  --primary-ink: #ffffff;
+  --accent: #d97706;
+  --accent-soft: #fef3c7;
+  --danger: #b42318;
+  --line: #ddd2bd;
+  --ok: #16794c;
+}
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.serif { font-family: Georgia, "Times New Roman", serif; }
+input, select, button { font: inherit; }
 
