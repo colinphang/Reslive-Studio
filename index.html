@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reslive Staff Clock Only</title>
+<style>
+body{font-family:system-ui,Segoe UI,Roboto,sans-serif;margin:0;background:#faf7ef;color:#222}
+header{padding:16px 20px;background:#fff;border-bottom:1px solid #eee;position:sticky;top:0}
+.container{max-width:900px;margin:auto;padding:16px}
+.card{background:#fff;border:1px solid #eee;border-radius:12px;padding:16px;margin:12px 0}
+.btn{padding:8px 14px;border-radius:10px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.btn.primary{background:#111;color:#fff;border-color:#111}
+input,select{padding:8px 10px;border-radius:8px;border:1px solid #ddd}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.badge{font-size:12px;background:#e8f0ff;padding:2px 8px;border-radius:20px}
+.muted{color:#777;font-size:13px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #eee}
+</style>
+</head>
+<body>
+<header><b>Reslive Staff Clock Only</b> <span class="muted">- 5-digit ID, FT/PT, quarter hour</span></header>
+<div class="container">
+<div class="card">
+<h3>Clock In/Out</h3>
+<div class="row"><input id="search" placeholder="Search name/ID"><select id="typeFilter"><option value="">All FT/PT</option><option>FT</option><option>PT</option></select></div>
+<div style="margin-top:12px" class="row"><input id="staffId" placeholder="Staff ID (5-digit)"><input id="staffName" readonly placeholder="Name auto"><span id="staffType" class="badge"></span></div>
+<div class="row" style="margin-top:12px"><button class="btn primary" onclick="clock('in')">Clock In</button><button class="btn" onclick="clock('breakOut')">Break Out</button><button class="btn" onclick="clock('breakIn')">Break In</button><button class="btn" onclick="clock('out')">Clock Out</button></div>
+<div id="status" class="muted" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+<h3>Today Records</h3>
+<table><thead><tr><th>ID</th><th>Name</th><th>Date</th><th>In</th><th>BOut</th><th>BIn</th><th>Out</th><th>Payable</th><th>Qtr</th></tr></thead><tbody id="records"></tbody></table>
+<div class="row" style="margin-top:12px"><button class="btn" onclick="exportAttendance()">Export Attendance CSV</button><button class="btn" onclick="exportStaffList()">Export Staff List CSV (for Admin)</button></div>
+</div>
+
+<div class="card">
+<h3>Authorised Setup</h3>
+<div class="row"><input id="newId" placeholder="ID 5-digit"><input id="newName" placeholder="Name"><select id="newType"><option>FT</option><option>PT</option></select><button class="btn primary" onclick="addStaff()">Add</button><button class="btn" onclick="clearDeactivated()" id="clearDeactBtn" style="display:none">Clear Deactivated Staff</button></div>
+<div id="staffList" style="margin-top:12px"></div>
+<p class="muted">Steps: 1 Add staff here ID/name/FT-PT 2 Export Staff List 3 Import into Admin > Import Staff List 4 Fill rate in Admin only. Delete replaces Deactivate.</p>
+</div>
+</div>
+<script>
+const LS_STAFF='reslive_staff', LS_REC='reslive_records';
+function load(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch{return[]}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
+function q(v){return (v||'').toString().toLowerCase()}
+let staff=load(LS_STAFF), recs=load(LS_REC);
+function renderStaff(){
+ const s=document.getElementById('search').value, f=document.getElementById('typeFilter').value;
+ let list=staff.filter(x=>!x.deactivated);
+ if(f) list=list.filter(x=>x.type===f);
+ if(s) list=list.filter(x=>q(x.id).includes(q(s))||q(x.name).includes(q(s)));
+ // clear deact btn
+ const hasDeact=staff.some(x=>x.deactivated);
+ document.getElementById('clearDeactBtn').style.display=hasDeact?'inline-block':'none';
+ const html=list.map(x=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee"><div><b>${x.name}</b><div class="muted">ID ${x.id} • ${x.type}</div></div><div class="row"><button class="btn" onclick="editStaff('${x.id}')">Edit</button><button class="btn" onclick="deleteStaff('${x.id}')">Delete</button></div></div>`).join('');
+ document.getElementById('staffList').innerHTML=html||'<div class="muted">No staff</div>';
+}
+function renderRecords(){
+ const tbody=document.getElementById('records');
+ const today=new Date().toISOString().slice(0,10);
+ const list=recs.slice(-30).reverse();
+ tbody.innerHTML=list.map(r=>`<tr><td>${r.staffId}</td><td>${r.name}</td><td>${r.date}</td><td>${r.clockIn||''}</td><td>${r.breakOut||''}</td><td>${r.breakIn||''}</td><td>${r.clockOut||''}</td><td>${r.payable||''}</td><td>${r.qtr||''}</td></tr>`).join('');
+}
+function addStaff(){
+ const id=document.getElementById('newId').value.trim(), name=document.getElementById('newName').value.trim(), type=document.getElementById('newType').value;
+ if(!/^\d{5}$/.test(id)) return alert('ID must be 5-digit');
+ if(!name) return alert('Name required');
+ if(staff.some(x=>x.id===id)) return alert('ID exists');
+ staff.push({id,name,type}); save(LS_STAFF,staff); renderStaff(); document.getElementById('newId').value='';document.getElementById('newName').value='';
+}
+function deleteStaff(id){
+ if(!confirm('Delete staff '+id+' ? Past attendance kept.')) return;
+ staff=staff.filter(x=>x.id!==id); save(LS_STAFF,staff); renderStaff();
+}
+function editStaff(id){
+ const s=staff.find(x=>x.id===id); const n=prompt('Edit name',s.name); if(n===null) return; const t=prompt('Edit FT/PT',s.type); if(!t) return;
+ s.name=n.trim(); s.type=t.toUpperCase().includes('PT')?'PT':'FT'; save(LS_STAFF,staff); renderStaff();
+}
+function clearDeactivated(){
+ if(!confirm('Permanently delete all deactivated staff profiles?')) return;
+ staff=staff.filter(x=>!x.deactivated); save(LS_STAFF,staff); renderStaff();
+}
+document.getElementById('search').addEventListener('input',renderStaff);
+document.getElementById('typeFilter').addEventListener('change',renderStaff);
+document.getElementById('search').addEventListener('change',()=>{
+ const v=document.getElementById('search').value.trim();
+ const s=staff.find(x=>x.id===v||x.name.toLowerCase()===v.toLowerCase());
+ if(s){document.getElementById('staffId').value=s.id;document.getElementById('staffName').value=s.name;document.getElementById('staffType').textContent=s.type;}
+});
+function clock(action){
+ const sid=document.getElementById('staffId').value.trim(); if(!sid) return alert('Enter ID');
+ const st=staff.find(x=>x.id===sid); if(!st) return alert('Staff not found, add in Setup');
+ const today=new Date().toISOString().slice(0,10);
+ const now=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ let r=recs.find(x=>x.staffId===sid && x.date===today);
+ if(!r){r={staffId:sid,name:st.name,type:st.type,date:today};recs.push(r);}
+ if(action==='in') r.clockIn=now;
+ if(action==='breakOut') r.breakOut=now;
+ if(action==='breakIn') r.breakIn=now;
+ if(action==='out'){ r.clockOut=now; // simple calc
+   try{
+     const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+     let mins=0;
+     if(r.clockIn&&r.clockOut){let tot=toMin(r.clockOut)-toMin(r.clockIn);
+       if(r.breakOut&&r.breakIn) tot-=(toMin(r.breakIn)-toMin(r.breakOut));
+       if(tot<0) tot=0;
+       mins=tot;
+       let hrs=mins/60;
+       let qtr=Math.ceil(hrs*4)/4;
+       r.payable=hrs.toFixed(2)+'h'; r.qtr=qtr.toFixed(2)+'h';
+     }
+   }catch{}
+ }
+ save(LS_REC,recs); renderRecords(); document.getElementById('status').textContent=action+' recorded '+now;
+}
+function exportAttendance(){
+ const header='Staff ID,Name,Type,Date,Clock In,Break Out,Break In,Clock Out,Payable Hours,Quarter Hours,Notes';
+ const rows=recs.map(r=>[r.staffId,r.name,r.type,r.date,r.clockIn||'',r.breakOut||'',r.breakIn||'',r.clockOut||'',r.payable||'',r.qtr||'',''].join(','));
+ download(header+'\n'+rows.join('\n'),'attendance.csv');
+}
+function exportStaffList(){
+ const header='Staff ID,Name,Type';
+ const rows=staff.filter(x=>!x.deactivated).map(s=>[s.id,s.name,s.type].join(','));
+ download(header+'\n'+rows.join('\n'),'staff-list.csv');
+}
+function download(content, name){const blob=new Blob([content],{type:'text/csv'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+renderStaff();renderRecords();
+</script>
+</body>
+</html>
